@@ -10,11 +10,12 @@ import { createAuth, isSameOrigin, parseCookies } from './auth.js';
 import { hashPassword, validatePassword, validateUsername, verifyPassword } from './accounts.js';
 import { FORM_DEFAULTS, formFromJob, parseJobForm, scheduleFormValues } from './job-form.js';
 import { deleteArchive, deleteVersion } from './archive-admin.js';
+import { describeCleanup, loadCleanupSettings, parseCleanupForm, runCleanup, saveCleanupSettings } from './cleanup.js';
 import { loadNotifySettings, parseNotifyForm, saveNotifySettings, sendToChannels, enabledChannels, testMessage } from './notify.js';
 import { computeNextRun, describeSchedule } from './scheduler.js';
 import { NAME_RE, VERSION_RE } from '../server/archives.js';
 import {
-  accountPage, archivesPage, jobPage, jobsPage, jobSummary, layout, logEntry, loginPage, messagePage, newJobPage, notificationsPage,
+  accountPage, archivesPage, settingsPage, jobPage, jobsPage, jobSummary, layout, logEntry, loginPage, messagePage, newJobPage, notificationsPage,
   schedulesPage, setupPage,
 } from './views.js';
 
@@ -237,6 +238,31 @@ export function createPanelHandler({
         }
         const saved = { haslo: t('account.changed'), jezyk: t('account.languageSaved') }[url.searchParams.get('ok')] ?? null;
         return page(req, res, 200, { title: t('account.title'), active: 'konto', body: accountPage(t, { user: req.user, saved }) });
+      }
+
+      // ---------- settings ----------
+      if (p === '/ustawienia') {
+        const title = t('settings.title');
+        if (method === 'POST') {
+          const params = await readBody(req);
+          const { settings, errors, values } = parseCleanupForm(params, loadCleanupSettings(db));
+          if (Object.keys(errors).length) {
+            return page(req, res, 422, { title, active: 'ustawienia', body: settingsPage(t, { values, errors }) });
+          }
+          saveCleanupSettings(db, settings);
+          log(`Cleanup settings saved: ${describeCleanup(translator('en'), settings)}`);
+          // the rule works at once – the result is shown on the page
+          const results = await runCleanup(db, archiveRoot);
+          for (const r of results) log(`Cleanup "${r.name}": deleted ${r.deleted.join(', ')}`);
+          const count = results.reduce((n, r) => n + r.deleted.length, 0);
+          return redirect(res, `/ustawienia?ok=${count}`);
+        }
+        const ok = url.searchParams.get('ok');
+        const count = Number(ok);
+        const message = ok == null ? null : count > 0 ? t('settings.savedDeleted', { count }) : t('settings.saved');
+        const s = loadCleanupSettings(db);
+        const values = { enabled: s.enabled, mode: s.mode, days: String(s.days), count: String(s.count) };
+        return page(req, res, 200, { title, active: 'ustawienia', body: settingsPage(t, { values, message }) });
       }
 
       // ---------- notifications ----------

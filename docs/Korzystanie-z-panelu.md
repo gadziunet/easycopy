@@ -83,17 +83,21 @@ W formularzu nowej kopii, w sekcji **Powtarzaj**, wybierz **Codziennie**, **Co t
 - W zakładce **Harmonogram** wstrzymasz, wznowisz, zmienisz albo usuniesz harmonogram.
 - Gdy poprzednia kopia jeszcze trwa, kolejny termin jest pomijany – zadania się nie piętrzą.
 
-### Usuwanie starszych kopii
+## Ustawienia – usuwanie starszych kopii
 
-W tej samej sekcji ustawisz, ile wersji archiwum trzymać:
+Każda kopia to osobna, pełna wersja strony, więc stare wersje szybko zajmują dysk.
+Na stronie **Archiwa** widać dwa rozmiary: **najnowsze wersje** i **wszystkie wersje** (tyle mniej
+więcej zajmują kopie na dysku).
 
-- **Zostaw ostatnie kopie** – np. `7`: po nowej kopii zostaje 7 najnowszych wersji, starsze są usuwane.
-- **Usuń kopie starsze niż (dni)** – np. `30`: usuwane są wersje starsze niż 30 dni.
-- Puste pole (albo `0`) oznacza brak limitu. Możesz ustawić jedno pole albo oba – wtedy wersja
-  jest usuwana, gdy łamie którąkolwiek zasadę.
-- Sprzątanie działa po każdej **udanej** kopii z harmonogramu (także „Gotowe (limit)”).
-  Kopia z błędem, przerwana albo wstrzymana niczego nie usuwa.
-- Najnowsza wersja zostaje zawsze. Usunięte wersje są wypisane w dzienniku zadania (**✕ Sprzątanie**).
+W zakładce **Ustawienia** zaznacz **Usuwaj starsze kopie automatycznie** i wybierz, które kopie usuwać:
+
+- **Starsze niż podana liczba dni** – np. `30`: usuwane są wersje starsze niż 30 dni.
+- **Wszystkie poza ostatnimi** – np. `7`: z każdego archiwum zostaje 7 najnowszych wersji.
+
+Zasada działa dla wszystkich archiwów (także kopii robionych ręcznie). Sprzątanie rusza od razu
+po zapisaniu, po każdej udanej kopii i raz na godzinę. Zawsze zostaje najnowsza wersja i najnowsza
+udana wersja, a archiwa, które się właśnie pobierają, są pomijane. Usunięte wersje są wypisane
+w dzienniku zadania (**✕ Sprzątanie**).
 
 ## Powiadomienia
 

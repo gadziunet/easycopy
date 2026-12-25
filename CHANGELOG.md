@@ -19,8 +19,10 @@
   `easycopy reset-password` for a forgotten password.
 - Schedule (daily, weekly, monthly at a chosen time) with a page to pause, edit and delete
   schedules; runs are skipped while the previous copy is still running.
-- Deleting older copies in a schedule: keep the last N versions and/or delete versions older
-  than X days, after every successful scheduled copy (the newest version is always kept).
+- Settings page: deleting older copies automatically, for all archives – versions older than
+  X days or all except the last N; runs after saving, after every successful copy and once an hour
+  (the newest version and the newest successful version always stay).
+- Archive list shows the size of the newest versions and of all versions.
 - Stopping a running download, changing a queued job, “Change settings” for finished jobs;
   deleting an archive, a single version or a history entry.
 - Readable job log: labels, HTTP errors described in words, a “Problems only” filter.
