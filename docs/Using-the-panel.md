@@ -83,6 +83,18 @@ and a time. Every copy is saved as a new version of the same archive.
 - The **Schedule** page lets you pause, resume, change or delete schedules.
 - If the previous copy is still running, the next run is skipped – jobs don’t pile up.
 
+### Deleting older copies
+
+In the same section you choose how many versions of the archive to keep:
+
+- **Keep the last copies** – e.g. `7`: after a new copy the 7 newest versions stay, older ones are deleted.
+- **Delete copies older than (days)** – e.g. `30`: versions older than 30 days are deleted.
+- An empty field (or `0`) means no limit. You can set one field or both – then a version is
+  deleted when it breaks either rule.
+- Cleanup runs after every **successful** scheduled copy (also “Done (limit)”).
+  A copy that failed, was stopped or paused deletes nothing.
+- The newest version is always kept. Deleted versions are listed in the job log (**✕ Cleanup**).
+
 ## Notifications
 
 On the **Notifications** page you enable channels:
