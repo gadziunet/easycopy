@@ -6,7 +6,7 @@ import { PRESETS, PROJECT_URL, VERSION } from '../worker/settings.js';
 import { staticUrl } from './static-files.js';
 import { DEPTH_OPTIONS, SIZE_OPTIONS } from './job-form.js';
 import { logLabel } from './log-format.js';
-import { FREQUENCIES, WEEKDAYS, describeRetention, describeSchedule } from './scheduler.js';
+import { FREQUENCIES, WEEKDAYS, describeSchedule } from './scheduler.js';
 
 export const STATUS_DOTS = {
   queued: 'dashed',
@@ -131,6 +131,7 @@ export function layout(t, { title, active = '', body, user = null, warning = nul
     ['/zadania', t('nav.jobs'), 'zadania'],
     ['/harmonogram', t('nav.schedule'), 'harmonogram'],
     ['/powiadomienia', t('nav.notifications'), 'powiadomienia'],
+    ['/ustawienia', t('nav.settings'), 'ustawienia'],
   ]
     .map(([href, label, key]) => `<a href="${href}"${active === key ? ' class="active" aria-current="page"' : ''}>${e(label)}</a>`)
     .join('');
@@ -191,6 +192,7 @@ ${activeJobs.map((j) => activeJobCard(t, j, archiveBase)).join('\n')}
     : '<section data-poll="active" hidden></section>';
 
   const total = archives.reduce((sum, a) => sum + (a.latestInfo?.bytes ?? 0), 0);
+  const totalAll = archives.reduce((sum, a) => sum + a.versions.reduce((n, v) => n + (v.bytes ?? 0), 0), 0);
   const activeByName = new Map(activeJobs.map((j) => [j.name, j]));
   const rows = archives
     .map((a) => {
@@ -230,7 +232,7 @@ ${activeJob ? '' : csrfForm(`/archiwa/${a.name}/usun`, e(t('common.delete')), { 
 
   return `<div class="page-head">
 <div><h1>${e(t('archives.title'))}</h1><p class="lead">${e(t('archives.lead'))}</p></div>
-<div class="kpis"><span><strong>${archives.length}</strong> ${e(t('units.archives', { count: archives.length }))}</span><span><strong>${e(t.size(total))}</strong> ${e(t('archives.used'))}</span></div>
+<div class="kpis"><span><strong>${archives.length}</strong> ${e(t('units.archives', { count: archives.length }))}</span><span><strong>${e(t.size(total))}</strong> ${e(t('archives.usedLatest'))}</span><span><strong>${e(t.size(totalAll))}</strong> ${e(t('archives.usedAll'))}</span></div>
 </div>
 ${active}
 <section class="card" aria-label="${e(t('archives.allArchives'))}">${table}</section>
@@ -324,13 +326,6 @@ ${field(t, 'repeat', t('form.frequency'), select('repeat', repeatOptions, values
 <div data-repeat-show="weekly"${values.repeat === 'weekly' ? '' : ' hidden'}>${field(t, 'weekday', t('form.weekday'), select('weekday', WEEKDAYS.map((w) => ({ value: String(w), label: t(`weekdays.${w}.long`) })), values.weekday), { error: errors.weekday })}</div>
 <div data-repeat-show="monthly"${values.repeat === 'monthly' ? '' : ' hidden'}>${field(t, 'monthday', t('form.monthday'), select('monthday', monthdays, values.monthday), { error: errors.monthday })}</div>
 <div data-repeat-show="daily weekly monthly"${values.repeat === 'none' ? ' hidden' : ''}>${field(t, 'time', t('form.time'), `<input id="time" name="time" type="time" value="${e(values.time)}">`, { error: errors.time })}</div>
-</div>
-<div class="stack" data-repeat-show="daily weekly monthly"${values.repeat === 'none' ? ' hidden' : ''}>
-<div class="grid4">
-${field(t, 'keepCount', t('form.keepCount'), `<input id="keepCount" name="keepCount" type="number" min="0" max="1000" inputmode="numeric" value="${e(values.keepCount ?? '')}">`, { error: errors.keepCount, hint: t('form.keepCountHint') })}
-${field(t, 'keepDays', t('form.keepDays'), `<input id="keepDays" name="keepDays" type="number" min="0" max="3650" inputmode="numeric" value="${e(values.keepDays ?? '')}">`, { error: errors.keepDays, hint: t('form.keepDaysHint') })}
-</div>
-<p class="sub">${e(t('form.keepNote'))}</p>
 </div>
 </section>` : ''}
 
@@ -479,7 +474,6 @@ ${stat(t('job.statTime'), 'duration', s.durationText)}
 <section class="card pad"><h2>${e(t('job.schedule'))}</h2>${schedule
     ? `<p class="schedule-line">↻ ${e(describeSchedule(t, schedule))}${schedule.enabled ? '' : ` <span class="sub">(${e(t('common.paused'))})</span>`}</p>
 <p class="sub">${e(schedule.enabled ? t('job.nextRun', { date: t.date(schedule.nextRunAt) }) : t('job.schedulePaused'))}</p>
-${describeRetention(t, schedule) ? `<p class="sub">${e(describeRetention(t, schedule))}</p>` : ''}
 <a class="small-link" href="/harmonogram/${schedule.id}/edytuj">${e(t('job.editSchedule'))}</a>`
     : `<p class="sub">${e(t('job.once'))}</p><a class="small-link" href="/nowa?z=${job.id}">${e(t('job.setRepeat'))}</a>`}</section>
 <section class="card pad"><h2>${e(t('job.versions'))}</h2>${versions.length
@@ -513,7 +507,7 @@ export function schedulesPage(t, { schedules, saved = null }) {
   const rows = schedules
     .map((s) => `<tr>
 <td class="title"><div class="strong">${e(s.name)}</div><div class="mono">${e(hostOf(s.url))}</div></td>
-${cell(t('schedules.colRepeat'), `${e(describeSchedule(t, s))}${describeRetention(t, s) ? `<div class="sub">${e(describeRetention(t, s))}</div>` : ''}`)}
+${cell(t('schedules.colRepeat'), e(describeSchedule(t, s)))}
 ${cell(t('schedules.colNext'), s.enabled ? e(t.date(s.nextRunAt)) : `<span class="sub">${e(t('common.paused'))}</span>`)}
 ${cell(t('schedules.colLast'), s.lastJobId ? `<a href="/zadania/${s.lastJobId}">#${s.lastJobId}</a>` : '—')}
 ${cell(t('archives.colStatus'), `<span class="status"><span class="dot ${s.enabled ? 'full' : 'ring'}"></span><span>${e(t(s.enabled ? 'status.scheduleActive' : 'status.schedulePaused'))}</span></span>`)}
@@ -530,6 +524,40 @@ ${saved ? `<p class="notice" role="status">${e(saved)}</p>` : ''}
     ? `<div class="scroll"><table class="cards"><thead><tr><th>${e(t('archives.colSite'))}</th><th>${e(t('schedules.colRepeat'))}</th><th>${e(t('schedules.colNext'))}</th><th>${e(t('schedules.colLast'))}</th><th>${e(t('archives.colStatus'))}</th><th class="actions">${e(t('archives.colActions'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     : `<div class="empty"><p>${e(t('schedules.empty'))}</p><p class="sub">${e(t('schedules.emptyHint'))}</p><a class="btn primary" href="/nowa">${ICON_PLUS}${e(t('common.newCopy'))}</a></div>`}
 </section>`;
+}
+
+// ---------- Settings ----------
+
+export function settingsPage(t, { values, errors = {}, message = null }) {
+  const modes = [
+    { value: 'days', label: t('settings.modeDays') },
+    { value: 'count', label: t('settings.modeCount') },
+  ];
+  return `<div class="narrow wide">
+<div class="page-title"><h1>${e(t('settings.title'))}</h1>
+<p class="lead">${e(t('settings.lead'))}</p></div>
+${message ? `<p class="notice" role="status">${e(message)}</p>` : ''}
+${Object.keys(errors).length ? `<p class="notice" role="alert">${e(t('form.fixErrors'))}</p>` : ''}
+<form method="post" action="/ustawienia" class="stack" novalidate data-confirm="${e(t('settings.saveConfirm'))}" data-confirm-if="enabled">
+<section class="card pad stack" aria-labelledby="sprzatanie">
+<div><h2 id="sprzatanie">${e(t('settings.cleanup'))}</h2><p class="sub">${e(t('settings.cleanupHint'))}</p></div>
+${checkbox('enabled', t('settings.enabled'), values.enabled)}
+<div class="grid2">
+${field(t, 'mode', t('settings.mode'), select('mode', modes, values.mode, 'data-cleanup-mode'), { error: errors.mode })}
+<div data-cleanup-show="days"${values.mode === 'days' ? '' : ' hidden'}>${field(t, 'days', t('settings.days'), `<input id="days" name="days" type="number" min="1" max="3650" inputmode="numeric" value="${e(values.days ?? '')}">`, { error: errors.days, hint: t('settings.daysHint') })}</div>
+<div data-cleanup-show="count"${values.mode === 'count' ? '' : ' hidden'}>${field(t, 'count', t('settings.count'), `<input id="count" name="count" type="number" min="1" max="1000" inputmode="numeric" value="${e(values.count ?? '')}">`, { error: errors.count, hint: t('settings.countHint') })}</div>
+</div>
+<ul class="sub">
+<li>${e(t('settings.noteAll'))}</li>
+<li>${e(t('settings.noteWhen'))}</li>
+<li>${e(t('settings.noteKept'))}</li>
+</ul>
+</section>
+<div class="form-actions">
+<button type="submit" class="btn primary first">${e(t('settings.save'))}</button>
+</div>
+</form>
+</div>`;
 }
 
 // ---------- Notifications ----------

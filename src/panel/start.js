@@ -10,6 +10,7 @@ import { createArchiveServer } from '../server/archive-server.js';
 import { VERSION } from '../worker/settings.js';
 import { openDatabase } from './db.js';
 import { schedulerTick } from './scheduler.js';
+import { runCleanup } from './cleanup.js';
 import { fsWarning } from './fs-check.js';
 import { createPanelServer } from './panel-server.js';
 import { cliLanguage, localize, normalizeLanguage, translator } from '../shared/i18n.js';
@@ -124,6 +125,17 @@ export async function runStart(argv) {
   tick();
   const schedulerTimer = setInterval(tick, 30_000);
 
+  // deleting older copies (Settings): once an hour, for archives without new copies
+  const cleanup = async () => {
+    try {
+      for (const r of await runCleanup(db, archiveRoot)) log(`Cleanup "${r.name}": deleted ${r.deleted.join(', ')}`);
+    } catch (err) {
+      log(`Cleanup error: ${err.message}`);
+    }
+  };
+  cleanup();
+  const cleanupTimer = setInterval(cleanup, 3_600_000);
+
   const shown = host === '0.0.0.0' || host === '::' ? 'localhost' : host;
   console.log(`EasyCopy ${VERSION}`);
   console.log(t('cli.panel', { url: `http://${shown}:${panelPort}/` }));
@@ -137,6 +149,7 @@ export async function runStart(argv) {
     if (stopping) return;
     stopping = true;
     clearInterval(schedulerTimer);
+    clearInterval(cleanupTimer);
     log('Stopping… (the current download will be finished)');
     const finish = () => {
       panelServer.close();

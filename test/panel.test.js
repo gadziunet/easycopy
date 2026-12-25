@@ -13,8 +13,7 @@ import { runJob } from '../src/panel/runner.js';
 import { workerLoop } from '../src/panel/worker-process.js';
 import { createPanelServer } from '../src/panel/panel-server.js';
 import { runResetPassword } from '../src/panel/reset-password.js';
-import { computeNextRun, describeRetention, schedulerTick } from '../src/panel/scheduler.js';
-import { pruneVersions } from '../src/panel/archive-admin.js';
+import { computeNextRun, schedulerTick } from '../src/panel/scheduler.js';
 import { logLabel, describeFailure } from '../src/panel/log-format.js';
 import { localize, translator } from '../src/shared/i18n.js';
 
@@ -396,92 +395,6 @@ test('schedule: next run time and creating jobs', () => {
   db.close();
 });
 
-test('schedule: deleting older copies (keep the last N, older than X days)', async () => {
-  const { mkdir, writeFile, symlink, readlink } = await import('node:fs/promises');
-  const root = path.join(tmp, 'retencja');
-  const make = async (name, versions) => {
-    for (const v of versions) {
-      const dir = path.join(root, name, v);
-      await mkdir(dir, { recursive: true });
-      await writeFile(path.join(dir, 'manifest.json'), JSON.stringify({ createdAt: `${v.slice(0, 10)}T10:00:00Z`, status: 'complete' }));
-    }
-    await symlink(versions[versions.length - 1], path.join(root, name, 'latest'));
-  };
-  const left = async (name) => (await import('../src/server/archives.js')).listVersions(root, name);
-  const now = Date.parse('2026-11-30T12:00:00Z');
-
-  // no rule – nothing is deleted
-  await make('a', ['2026-11-01', '2026-11-02']);
-  assert.deepEqual(await pruneVersions(root, 'a', { now }), []);
-
-  // keep the last 2
-  await make('b', ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-03-2']);
-  assert.deepEqual(await pruneVersions(root, 'b', { keepCount: 2, now }), ['2026-11-01', '2026-11-02']);
-  assert.deepEqual(await left('b'), ['2026-11-03', '2026-11-03-2']);
-  assert.equal(await readlink(path.join(root, 'b', 'latest')), '2026-11-03-2');
-
-  // older than 10 days; the newest stays even when it is old
-  await make('c', ['2026-10-01', '2026-11-15', '2026-11-25']);
-  assert.deepEqual(await pruneVersions(root, 'c', { keepDays: 10, now }), ['2026-10-01', '2026-11-15']);
-  await make('d', ['2026-09-01', '2026-09-02']);
-  assert.deepEqual(await pruneVersions(root, 'd', { keepDays: 10, now }), ['2026-09-01']);
-  assert.deepEqual(await left('d'), ['2026-09-02']);
-
-  // both rules + a protected version
-  await make('e', ['2026-10-01', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23']);
-  assert.deepEqual(await pruneVersions(root, 'e', { keepCount: 3, keepDays: 30, protect: ['2026-11-20'], now }), ['2026-10-01']);
-  assert.deepEqual(await left('e'), ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23']);
-
-  // form, database and description
-  const base = new URLSearchParams({ url: 'https://www.example.com/', preset: 'normalny', depth: '1', maxPages: '10', maxSize: '0', ua: 'easycopy', os: 'win', repeat: 'daily', time: '03:00' });
-  const withKeep = new URLSearchParams(base);
-  withKeep.set('keepCount', '7');
-  withKeep.set('keepDays', '30');
-  const parsed = parseJobForm(withKeep);
-  assert.equal(parsed.schedule.keepCount, 7);
-  assert.equal(parsed.schedule.keepDays, 30);
-  assert.equal(parseJobForm(base).schedule.keepCount, null, 'empty = no limit');
-  const bad = new URLSearchParams(base);
-  bad.set('keepCount', '-1');
-  bad.set('keepDays', 'abc');
-  assert.equal(parseJobForm(bad).errors.keepCount, 'errors.keepCount');
-  assert.equal(parseJobForm(bad).errors.keepDays, 'errors.keepDays');
-  const db = openDatabase(':memory:');
-  const s = db.saveSchedule({ name: 'x', url: 'https://www.example.com/', options: {}, ...parsed.schedule, nextRunAt: now });
-  assert.equal(s.keepCount, 7);
-  assert.equal(s.keepDays, 30);
-  assert.equal(describeRetention(PL, s), 'Zostaje 7 ostatnich kopii · usuwane starsze niż 30 dni');
-  assert.equal(describeRetention(translator('en'), { keepCount: 1 }), 'Keeps the last copy');
-  assert.equal(describeRetention(PL, {}), null);
-  db.close();
-});
-
-test('worker: a scheduled copy deletes older versions by the rule', async () => {
-  const { mkdir, writeFile } = await import('node:fs/promises');
-  const site = await startTestSite();
-  const archiveRoot = path.join(tmp, 'retencja-worker');
-  for (const v of ['2020-01-01', '2020-01-02', '2020-01-03']) {
-    const dir = path.join(archiveRoot, 'stara', v);
-    await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, 'manifest.json'), JSON.stringify({ createdAt: `${v}T10:00:00Z`, status: 'complete' }));
-  }
-  const db = openDatabase(':memory:');
-  try {
-    const s = db.saveSchedule({ name: 'stara', url: site.url, options: {}, frequency: 'daily', time: '03:00', keepCount: 2, nextRunAt: Date.now() + 86_400_000 });
-    const id = db.createJob({ url: site.url, name: 'stara', options: { maxDepth: 0, ...fast }, scheduleId: s.id });
-    const status = await runJob(db, db.claimNextJob(), { archiveRoot, notify: false });
-    assert.equal(status, 'complete');
-    const { listVersions } = await import('../src/server/archives.js');
-    const versions = await listVersions(archiveRoot, 'stara');
-    assert.deepEqual(versions, ['2020-01-03', db.getJob(id).version]);
-    const log = db.getLog(id).map((l) => pl(l.message)).join('\n');
-    assert.match(log, /Usunięto starsze kopie \(2\): 2020-01-01, 2020-01-02/);
-  } finally {
-    db.close();
-    await site.close();
-  }
-});
-
 test('readable log: labels and error descriptions', () => {
   assert.equal(PL(`log.labels.${logLabel({ code: 'page' }).key}`), '✓ Pobrano');
   assert.equal(logLabel({ code: 'failed' }).problem, true);
@@ -521,12 +434,8 @@ test('panel: schedule, editing a queued job, deleting', async () => {
     assert.ok((await get('/')).body.includes('↻ Co tydzień'));
 
     // editing a schedule – the name cannot be changed
-    const edited = await post(`/harmonogram/${sched.id}/edytuj`, { ...base, name: 'inna-nazwa', preset: 'delikatny', repeat: 'daily', time: '04:30', keepCount: '5' });
+    const edited = await post(`/harmonogram/${sched.id}/edytuj`, { ...base, name: 'inna-nazwa', preset: 'delikatny', repeat: 'daily', time: '04:30' });
     assert.equal(edited.status, 303);
-    assert.equal(db.getSchedule(sched.id).keepCount, 5);
-    assert.ok((await get('/harmonogram')).body.includes('Zostaje 5 ostatnich kopii'));
-    assert.ok((await get(`/harmonogram/${sched.id}/edytuj`)).body.includes('name="keepCount" type="number" min="0" max="1000" inputmode="numeric" value="5"'));
-    assert.equal((await post(`/harmonogram/${sched.id}/edytuj`, { ...base, repeat: 'daily', time: '04:30', keepDays: '-3' })).status, 422);
     assert.equal(db.getSchedule(sched.id).name, 'strona');
     assert.equal(db.getSchedule(sched.id).time, '04:30');
     assert.equal(db.getSchedule(sched.id).options.preset, 'delikatny');

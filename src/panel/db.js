@@ -78,7 +78,8 @@ const MIGRATIONS = [
   `
   ALTER TABLE users ADD COLUMN language TEXT;
   `,
-  // 5: deleting older copies of a schedule (NULL = keep all)
+  // 5: per-schedule cleanup rule – no longer used (the rule is now on the Settings page);
+  // kept so that the migration numbers stay the same for databases that already have it
   `
   ALTER TABLE schedules ADD COLUMN keep_count INTEGER;
   ALTER TABLE schedules ADD COLUMN keep_days INTEGER;
@@ -300,23 +301,20 @@ export class Db {
       nextRunAt: row.next_run_at,
       lastJobId: row.last_job_id,
       createdAt: row.created_at,
-      keepCount: row.keep_count ?? null,
-      keepDays: row.keep_days ?? null,
     };
   }
 
   /** Creates or replaces an archive schedule (one schedule per name). */
-  saveSchedule({ name, url, options, frequency, time, weekday = null, monthday = null, keepCount = null, keepDays = null, nextRunAt, enabled = true }) {
+  saveSchedule({ name, url, options, frequency, time, weekday = null, monthday = null, nextRunAt, enabled = true }) {
     this.db
       .prepare(
-        `INSERT INTO schedules (name, url, options, frequency, time_hm, weekday, monthday, keep_count, keep_days, enabled, next_run_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO schedules (name, url, options, frequency, time_hm, weekday, monthday, enabled, next_run_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(name) DO UPDATE SET url = excluded.url, options = excluded.options, frequency = excluded.frequency,
            time_hm = excluded.time_hm, weekday = excluded.weekday, monthday = excluded.monthday,
-           keep_count = excluded.keep_count, keep_days = excluded.keep_days,
            enabled = excluded.enabled, next_run_at = excluded.next_run_at`,
       )
-      .run(name, url, JSON.stringify(options), frequency, time, weekday, monthday, keepCount || null, keepDays || null, enabled ? 1 : 0, nextRunAt, Date.now());
+      .run(name, url, JSON.stringify(options), frequency, time, weekday, monthday, enabled ? 1 : 0, nextRunAt, Date.now());
     return this.getScheduleByName(name);
   }
 

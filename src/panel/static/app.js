@@ -25,6 +25,9 @@
   // ---------- confirmations ----------
   document.addEventListener('submit', function (ev) {
     var msg = ev.target.getAttribute && ev.target.getAttribute('data-confirm');
+    // data-confirm-if="field": ask only when that checkbox is ticked
+    var onlyIf = msg && ev.target.getAttribute('data-confirm-if');
+    if (onlyIf && !(ev.target.elements[onlyIf] && ev.target.elements[onlyIf].checked)) msg = null;
     if (msg && !window.confirm(msg)) ev.preventDefault();
   });
 
@@ -54,6 +57,20 @@
       });
     }
     repeat.addEventListener('change', update);
+    update();
+  }
+
+  // ---------- settings: deleting older copies ----------
+  function initCleanupMode() {
+    var mode = document.querySelector('[data-cleanup-mode]');
+    if (!mode) return;
+    var parts = document.querySelectorAll('[data-cleanup-show]');
+    function update() {
+      Array.prototype.forEach.call(parts, function (el) {
+        el.hidden = el.getAttribute('data-cleanup-show') !== mode.value;
+      });
+    }
+    mode.addEventListener('change', update);
     update();
   }
 
@@ -156,6 +173,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     initUaForm();
     initRepeat();
+    initCleanupMode();
     initLogFilter();
     initActive();
     initJob();

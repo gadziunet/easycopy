@@ -3,7 +3,7 @@
 
 import { msg } from '../shared/i18n.js';
 import { archiveSite } from '../worker/archive.js';
-import { pruneVersions } from './archive-admin.js';
+import { runCleanup } from './cleanup.js';
 import { describeFailure } from './log-format.js';
 import { notifyJob } from './notify.js';
 
@@ -19,22 +19,12 @@ function crawlerStats(crawler) {
 
 const isPage = (e) => e.kind === 'page' || e.kind === 'frame';
 
-/**
- * After a successful scheduled copy: deletes older versions by the schedule rule
- * (keep the last N, delete older than X days). A failed copy deletes nothing.
- */
+/** After a successful copy: deletes older versions of this archive by the rule from Settings. */
 async function cleanUpOldCopies(db, job, archiveRoot, log) {
-  const schedule = job.scheduleId ? db.getSchedule(job.scheduleId) : null;
-  if (!schedule || (!schedule.keepCount && !schedule.keepDays)) return;
   const version = db.getJob(job.id)?.version;
-  const building = db.activeJobs().filter((j) => j.name === job.name && j.id !== job.id).map((j) => j.version);
   try {
-    const deleted = await pruneVersions(archiveRoot, job.name, {
-      keepCount: schedule.keepCount,
-      keepDays: schedule.keepDays,
-      protect: [version, ...building].filter(Boolean),
-    });
-    if (deleted.length) log('info', msg('log.cleanup', { count: deleted.length, versions: deleted.join(', ') }), 'cleanup');
+    const [result] = await runCleanup(db, archiveRoot, { name: job.name, protect: version ? [version] : [] });
+    if (result) log('info', msg('log.cleanup', { count: result.deleted.length, versions: result.deleted.join(', ') }), 'cleanup');
   } catch (err) {
     log('warn', msg('log.cleanupError', { message: err.message }), 'cleanup');
   }
