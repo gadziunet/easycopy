@@ -557,6 +557,39 @@ ${field(t, 'mode', t('settings.mode'), select('mode', modes, values.mode, 'data-
 <button type="submit" class="btn primary first">${e(t('settings.save'))}</button>
 </div>
 </form>
+<section class="card pad stack" aria-labelledby="wyczysc">
+<div><h2 id="wyczysc">${e(t('cleanNow.title'))}</h2><p class="sub">${e(t('cleanNow.hint'))}</p></div>
+<div><a class="btn" href="/ustawienia/wyczysc">${e(t('cleanNow.check'))}</a></div>
+</section>
+</div>`;
+}
+
+const LEFTOVER_KINDS = { emptyArchive: 'cleanNow.kindEmpty', unknown: 'cleanNow.kindUnknown', noManifest: 'cleanNow.kindNoManifest' };
+
+export function cleanNowPage(t, { plan, rule }) {
+  const row = (where, what, bytes) => `<li><span class="mono">${e(where)}</span> <span class="sub">– ${e(what)}, ${e(t.size(bytes))}</span></li>`;
+  const ruleList = plan.rule.map((x) => row(`${x.name}/${x.version}`, t('cleanNow.byRule'), x.bytes)).join('');
+  const leftList = plan.leftovers.map((x) => row(x.entry ? `${x.name}/${x.entry}` : `${x.name}/`, t(LEFTOVER_KINDS[x.kind]), x.bytes)).join('');
+  const count = plan.rule.length + plan.leftovers.length;
+  return `<div class="narrow wide">
+<div class="page-title"><a class="back" href="/ustawienia">${e(t('common.back'))}</a>
+<h1>${e(t('cleanNow.title'))}</h1>
+<p class="lead">${e(t('cleanNow.lead'))}</p></div>
+<section class="card pad stack">
+<h2>${e(t('cleanNow.ruleTitle'))}</h2>
+<p class="sub">${e(t('cleanNow.currentRule', { rule }))}</p>
+${ruleList ? `<ul class="stack">${ruleList}</ul>` : `<p>${e(t('cleanNow.ruleNone'))}</p>`}
+</section>
+<section class="card pad stack">
+<h2>${e(t('cleanNow.leftoversTitle'))}</h2>
+<p class="sub">${e(t('cleanNow.leftoversHint'))}</p>
+${leftList ? `<ul class="stack">${leftList}</ul>` : `<p>${e(t('cleanNow.leftoversNone'))}</p>`}
+</section>
+${plan.busy.length ? `<p class="notice">${e(t('cleanNow.busy', { names: plan.busy.join(', ') }))}</p>` : ''}
+${count
+    ? `<p><strong>${e(t('cleanNow.total', { count, size: t.size(plan.bytes) }))}</strong></p>
+<div class="form-actions">${csrfForm('/ustawienia/wyczysc', e(t('cleanNow.confirmButton')), { cls: 'btn primary first', confirm: t('cleanNow.confirm', { count, size: t.size(plan.bytes) }) })}</div>`
+    : `<p class="notice">${e(t('cleanNow.nothing'))}</p>`}
 </div>`;
 }
 

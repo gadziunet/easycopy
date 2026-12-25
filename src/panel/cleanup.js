@@ -2,8 +2,10 @@
 // It runs after every successful copy and once an hour (so "older than X days" works
 // also for archives that no longer get new copies).
 
+import path from 'node:path';
+
 import { listArchives } from '../server/archives.js';
-import { pruneVersions } from './archive-admin.js';
+import { deleteLeftover, diskUsage, findLeftovers, pruneVersions } from './archive-admin.js';
 
 const SETTINGS_KEY = 'cleanup';
 
@@ -79,4 +81,50 @@ export async function runCleanup(db, archiveRoot, { name = null, protect = [], n
     if (deleted.length) results.push({ name: n, deleted });
   }
   return results;
+}
+
+/**
+ * "Clean now" preview: versions to delete by the rule and leftovers on the disk.
+ * Returns { rule: [{ name, version, bytes }], leftovers: [{ name, entry, kind, bytes }], bytes, busy: [names] }.
+ * Archives with a job in progress are skipped (listed in `busy`).
+ */
+export async function planCleanNow(db, archiveRoot, { now = Date.now() } = {}) {
+  const busy = [...new Set(db.activeJobs().map((j) => j.name))];
+  const leftovers = await findLeftovers(archiveRoot, { skipNames: busy });
+  const rule = [];
+  const r = cleanupRule(loadCleanupSettings(db));
+  if (r) {
+    for (const a of await listArchives(archiveRoot)) {
+      if (busy.includes(a.name)) continue;
+      const skip = leftovers.filter((l) => l.name === a.name && l.kind === 'noManifest').map((l) => l.entry);
+      for (const version of await pruneVersions(archiveRoot, a.name, { ...r, skip, dryRun: true, now })) {
+        rule.push({ name: a.name, version, bytes: await diskUsage(path.join(archiveRoot, a.name, version)) });
+      }
+    }
+  }
+  const bytes = [...rule, ...leftovers].reduce((n, x) => n + x.bytes, 0);
+  return { rule, leftovers, bytes, busy };
+}
+
+/** "Clean now": deletes the leftovers, then older versions by the rule. Returns { count, bytes }. */
+export async function cleanNow(db, archiveRoot, { now = Date.now(), log = () => {} } = {}) {
+  const plan = await planCleanNow(db, archiveRoot, { now });
+  let count = 0;
+  let bytes = 0;
+  for (const item of plan.leftovers) {
+    if (await deleteLeftover(archiveRoot, item)) {
+      count++;
+      bytes += item.bytes;
+      log(`Clean now: deleted leftover ${item.name}${item.entry ? `/${item.entry}` : ''} (${item.kind})`);
+    }
+  }
+  const sizes = new Map(plan.rule.map((x) => [`${x.name}/${x.version}`, x.bytes]));
+  for (const r of await runCleanup(db, archiveRoot, { now })) {
+    for (const v of r.deleted) {
+      count++;
+      bytes += sizes.get(`${r.name}/${v}`) ?? 0;
+    }
+    log(`Clean now: "${r.name}": deleted ${r.deleted.join(', ')}`);
+  }
+  return { count, bytes };
 }

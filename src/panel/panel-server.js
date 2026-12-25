@@ -10,12 +10,12 @@ import { createAuth, isSameOrigin, parseCookies } from './auth.js';
 import { hashPassword, validatePassword, validateUsername, verifyPassword } from './accounts.js';
 import { FORM_DEFAULTS, formFromJob, parseJobForm, scheduleFormValues } from './job-form.js';
 import { deleteArchive, deleteVersion } from './archive-admin.js';
-import { describeCleanup, loadCleanupSettings, parseCleanupForm, runCleanup, saveCleanupSettings } from './cleanup.js';
+import { cleanNow, describeCleanup, loadCleanupSettings, parseCleanupForm, planCleanNow, runCleanup, saveCleanupSettings } from './cleanup.js';
 import { loadNotifySettings, parseNotifyForm, saveNotifySettings, sendToChannels, enabledChannels, testMessage } from './notify.js';
 import { computeNextRun, describeSchedule } from './scheduler.js';
 import { NAME_RE, VERSION_RE } from '../server/archives.js';
 import {
-  accountPage, archivesPage, settingsPage, jobPage, jobsPage, jobSummary, layout, logEntry, loginPage, messagePage, newJobPage, notificationsPage,
+  accountPage, archivesPage, settingsPage, cleanNowPage, jobPage, jobsPage, jobSummary, layout, logEntry, loginPage, messagePage, newJobPage, notificationsPage,
   schedulesPage, setupPage,
 } from './views.js';
 
@@ -259,10 +259,25 @@ export function createPanelHandler({
         }
         const ok = url.searchParams.get('ok');
         const count = Number(ok);
-        const message = ok == null ? null : count > 0 ? t('settings.savedDeleted', { count }) : t('settings.saved');
+        const cleaned = url.searchParams.get('wyczyszczono');
+        let message = ok == null ? null : count > 0 ? t('settings.savedDeleted', { count }) : t('settings.saved');
+        if (cleaned != null) {
+          const n = Number(cleaned);
+          message = n > 0 ? t('cleanNow.done', { count: n, size: t.size(Number(url.searchParams.get('b')) || 0) }) : t('cleanNow.nothingDone');
+        }
         const s = loadCleanupSettings(db);
         const values = { enabled: s.enabled, mode: s.mode, days: String(s.days), count: String(s.count) };
         return page(req, res, 200, { title, active: 'ustawienia', body: settingsPage(t, { values, message }) });
+      }
+
+      if (p === '/ustawienia/wyczysc') {
+        const title = t('cleanNow.title');
+        if (method === 'POST') {
+          const { count, bytes } = await cleanNow(db, archiveRoot, { log });
+          return redirect(res, `/ustawienia?wyczyszczono=${count}&b=${bytes}`);
+        }
+        const plan = await planCleanNow(db, archiveRoot);
+        return page(req, res, 200, { title, active: 'ustawienia', body: cleanNowPage(t, { plan, rule: describeCleanup(t, loadCleanupSettings(db)) }) });
       }
 
       // ---------- notifications ----------

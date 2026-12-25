@@ -5,8 +5,8 @@ import { mkdtemp, mkdir, readlink, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { pruneVersions } from '../src/panel/archive-admin.js';
-import { describeCleanup, loadCleanupSettings, parseCleanupForm, runCleanup, saveCleanupSettings } from '../src/panel/cleanup.js';
+import { findLeftovers, pruneVersions } from '../src/panel/archive-admin.js';
+import { cleanNow, describeCleanup, loadCleanupSettings, parseCleanupForm, planCleanNow, runCleanup, saveCleanupSettings } from '../src/panel/cleanup.js';
 import { openDatabase } from '../src/panel/db.js';
 import { createPanelServer } from '../src/panel/panel-server.js';
 import { runJob } from '../src/panel/runner.js';
@@ -110,6 +110,51 @@ test('worker: a successful copy deletes older versions by the rule', async () =>
   }
 });
 
+test('clean now: leftovers and the rule, preview first', async () => {
+  const { existsSync } = await import('node:fs');
+  const root = path.join(tmp, 'teraz');
+  await make(root, 'dobra', ['2026-11-01', '2026-11-02', '2026-11-03']);
+  // a copy stopped by a restart – no manifest.json
+  await mkdir(path.join(root, 'dobra', '2026-11-04'), { recursive: true });
+  await writeFile(path.join(root, 'dobra', '2026-11-04', 'index.html'), 'x'.repeat(5000));
+  // a stray folder inside an archive and an archive without versions
+  await mkdir(path.join(root, 'dobra', 'stary-folder'), { recursive: true });
+  await writeFile(path.join(root, 'dobra', 'stary-folder', 'a.bin'), 'x');
+  await mkdir(path.join(root, 'pusta', 'cos'), { recursive: true });
+  // not an EasyCopy name – left alone
+  await mkdir(path.join(root, 'Moje Pliki'), { recursive: true });
+  // an archive with a job in progress – skipped
+  await make(root, 'zajeta', ['2026-11-01']);
+  await mkdir(path.join(root, 'zajeta', '2026-11-02'));
+
+  const kinds = (await findLeftovers(root, { skipNames: ['zajeta'] })).map((l) => `${l.name}/${l.entry ?? ''}:${l.kind}`).sort();
+  assert.deepEqual(kinds, ['dobra/2026-11-04:noManifest', 'dobra/stary-folder:unknown', 'pusta/:emptyArchive']);
+
+  const db = openDatabase(':memory:');
+  db.createJob({ url: 'https://www.example.com/', name: 'zajeta' });
+  saveCleanupSettings(db, { enabled: true, mode: 'count', count: 2, days: 30 });
+  const plan = await planCleanNow(db, root, { now });
+  assert.deepEqual(plan.rule.map((x) => x.version), ['2026-11-01'], 'the stopped copy does not count towards the last 2');
+  assert.equal(plan.leftovers.length, 3);
+  assert.deepEqual(plan.busy, ['zajeta']);
+  assert.ok(plan.bytes > 5000);
+  assert.ok(existsSync(path.join(root, 'dobra', '2026-11-04')), 'the preview deletes nothing');
+
+  const done = await cleanNow(db, root, { now });
+  assert.equal(done.count, 4);
+  assert.deepEqual(await listVersions(root, 'dobra'), ['2026-11-02', '2026-11-03']);
+  assert.equal(await readlink(path.join(root, 'dobra', 'latest')), '2026-11-03');
+  assert.ok(!existsSync(path.join(root, 'dobra', 'stary-folder')));
+  assert.ok(!existsSync(path.join(root, 'pusta')));
+  assert.ok(existsSync(path.join(root, 'Moje Pliki')));
+  assert.ok(existsSync(path.join(root, 'zajeta', '2026-11-02')));
+
+  // the rule off – only leftovers
+  saveCleanupSettings(db, { enabled: false, mode: 'count', count: 1, days: 30 });
+  assert.deepEqual((await planCleanNow(db, root, { now })).rule, []);
+  db.close();
+});
+
 function request(port, method, pathname, { headers = {}, body = null } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers }, (res) => {
@@ -155,6 +200,21 @@ test('panel: Settings page and the size of all versions', async () => {
     assert.ok((await get('/ustawienia?ok=2')).body.includes('Usunięto 2 starsze wersje'));
     assert.deepEqual(await listVersions(archiveRoot, 'strona'), ['2026-11-03']);
     assert.deepEqual(loadCleanupSettings(db), { enabled: true, mode: 'count', count: 1, days: 30 });
+
+    // clean now: preview, then deleting
+    assert.ok((await get('/ustawienia')).body.includes('href="/ustawienia/wyczysc"'));
+    await mkdir(path.join(archiveRoot, 'strona', '2026-11-05'));
+    await writeFile(path.join(archiveRoot, 'strona', '2026-11-05', 'index.html'), 'x');
+    const preview = await get('/ustawienia/wyczysc');
+    assert.equal(preview.status, 200);
+    assert.ok(preview.body.includes('strona/2026-11-05'));
+    assert.ok(preview.body.includes('przerwana kopia bez manifest.json'));
+    const cleaned = await request(port, 'POST', '/ustawienia/wyczysc', form({}, cookie));
+    assert.equal(cleaned.status, 303);
+    assert.match(cleaned.headers.location, /^\/ustawienia\?wyczyszczono=1&b=\d+$/);
+    assert.match((await get(cleaned.headers.location)).body, /Usunięto 1 pozycję, zwolniono/);
+    assert.deepEqual(await listVersions(archiveRoot, 'strona'), ['2026-11-03']);
+    assert.ok((await get('/ustawienia/wyczysc')).body.includes('Nie ma nic do usunięcia.'));
   } finally {
     server.closeAllConnections();
     await new Promise((r) => server.close(r));
