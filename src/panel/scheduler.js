@@ -56,16 +56,6 @@ export function describeSchedule(t, s) {
   return s.frequency;
 }
 
-/** "Keep the last 7 · delete older than 30 days" – or null when all copies are kept. */
-export function describeRetention(t, s) {
-  const parts = [];
-  if (s?.keepCount) parts.push(t('retention.keepCount', { count: s.keepCount }));
-  if (s?.keepDays) parts.push(t('retention.keepDays', { count: s.keepDays }));
-  if (!parts.length) return null;
-  const text = parts.join(' · ');
-  return text[0].toLocaleUpperCase(t.locale) + text.slice(1);
-}
-
 /** Schedule description stored for later translation. */
 export function scheduleMsg(s) {
   if (s.frequency === 'weekly') return msg('scheduleText.weekly', { day: `@weekdays.${Number(s.weekday)}.short`, time: s.time });
