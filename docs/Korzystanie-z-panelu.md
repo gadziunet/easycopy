@@ -99,6 +99,18 @@ po zapisaniu, po każdej udanej kopii i raz na godzinę. Zawsze zostaje najnowsz
 udana wersja, a archiwa, które się właśnie pobierają, są pomijane. Usunięte wersje są wypisane
 w dzienniku zadania (**✕ Sprzątanie**).
 
+### Wyczyść teraz
+
+Przycisk **Sprawdź, co można usunąć** w Ustawieniach pokazuje listę z rozmiarami:
+
+- **Starsze kopie według zasady** – to samo, co usuwa się automatycznie (gdy zasada jest włączona).
+- **Pozostałości na dysku** – rzeczy, które zajmują miejsce, ale nie są pełną kopią: folder archiwum
+  bez żadnej wersji, plik lub folder w archiwum, który nie jest wersją, oraz przerwana kopia bez
+  `manifest.json` (np. gdy kontener zatrzymał się w trakcie pobierania).
+
+Nic nie jest usuwane, dopóki nie klikniesz **Usuń teraz** i nie potwierdzisz. Archiwa, które się
+właśnie pobierają, są pomijane. Foldery o nazwach, których EasyCopy nie tworzy, zostają nietknięte.
+
 ## Powiadomienia
 
 W zakładce **Powiadomienia** włączasz kanały:

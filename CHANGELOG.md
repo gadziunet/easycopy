@@ -23,6 +23,8 @@
   X days or all except the last N; runs after saving, after every successful copy and once an hour
   (the newest version and the newest successful version always stay).
 - Archive list shows the size of the newest versions and of all versions.
+- “Clean now” on the Settings page: a preview of older copies by the rule and leftovers on the disk
+  (archive folders without versions, stray files, stopped copies without `manifest.json`), deleted after a confirmation.
 - Stopping a running download, changing a queued job, “Change settings” for finished jobs;
   deleting an archive, a single version or a history entry.
 - Readable job log: labels, HTTP errors described in words, a “Problems only” filter.

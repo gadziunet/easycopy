@@ -99,6 +99,18 @@ after every successful copy and once an hour. The newest version and the newest 
 always stay, and archives that are downloading right now are skipped. Deleted versions are listed
 in the job log (**✕ Cleanup**).
 
+### Clean now
+
+The **Check what can be deleted** button on the Settings page shows a list with sizes:
+
+- **Older copies by the rule** – the same as automatic deleting (when the rule is on).
+- **Leftovers on the disk** – things that take space but are not a complete copy: an archive folder
+  without any version, a file or folder in an archive that is not a version, and a stopped copy
+  without `manifest.json` (e.g. when the container stopped during a download).
+
+Nothing is deleted until you press **Delete now** and confirm. Archives that are downloading right
+now are skipped. Folders with names that EasyCopy does not create are left alone.
+
 ## Notifications
 
 On the **Notifications** page you enable channels:
