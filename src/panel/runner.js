@@ -3,6 +3,7 @@
 
 import { msg } from '../shared/i18n.js';
 import { archiveSite } from '../worker/archive.js';
+import { pruneVersions } from './archive-admin.js';
 import { describeFailure } from './log-format.js';
 import { notifyJob } from './notify.js';
 
@@ -17,6 +18,27 @@ function crawlerStats(crawler) {
 }
 
 const isPage = (e) => e.kind === 'page' || e.kind === 'frame';
+
+/**
+ * After a successful scheduled copy: deletes older versions by the schedule rule
+ * (keep the last N, delete older than X days). A failed copy deletes nothing.
+ */
+async function cleanUpOldCopies(db, job, archiveRoot, log) {
+  const schedule = job.scheduleId ? db.getSchedule(job.scheduleId) : null;
+  if (!schedule || (!schedule.keepCount && !schedule.keepDays)) return;
+  const version = db.getJob(job.id)?.version;
+  const building = db.activeJobs().filter((j) => j.name === job.name && j.id !== job.id).map((j) => j.version);
+  try {
+    const deleted = await pruneVersions(archiveRoot, job.name, {
+      keepCount: schedule.keepCount,
+      keepDays: schedule.keepDays,
+      protect: [version, ...building].filter(Boolean),
+    });
+    if (deleted.length) log('info', msg('log.cleanup', { count: deleted.length, versions: deleted.join(', ') }), 'cleanup');
+  } catch (err) {
+    log('warn', msg('log.cleanupError', { message: err.message }), 'cleanup');
+  }
+}
 
 /**
  * Runs a job and returns the final status.
@@ -89,6 +111,7 @@ export async function runJob(db, job, { archiveRoot, shouldStop = () => false, c
     });
     if (s.failed) text = msg('log.doneErrors', { text, count: s.failed });
     log(status === 'complete' || status === 'limit' ? 'info' : 'warn', text, 'done');
+    if (status === 'complete' || status === 'limit') await cleanUpOldCopies(db, job, archiveRoot, log);
   } catch (err) {
     clearInterval(timer);
     db.finishJob(job.id, { status: 'error', stats: crawlerRef ? crawlerStats(crawlerRef) : null, error: err.message });

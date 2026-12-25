@@ -14,6 +14,7 @@ const LABELS = {
   error: 'bad',
   stop: 'warn',
   notify: 'info',
+  cleanup: 'info',
 };
 
 /** Log entry label: { key (log.labels.*), kind: ok|bad|skip|warn|info, problem } */

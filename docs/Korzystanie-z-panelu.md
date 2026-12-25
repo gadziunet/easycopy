@@ -83,6 +83,18 @@ W formularzu nowej kopii, w sekcji **Powtarzaj**, wybierz **Codziennie**, **Co t
 - W zakładce **Harmonogram** wstrzymasz, wznowisz, zmienisz albo usuniesz harmonogram.
 - Gdy poprzednia kopia jeszcze trwa, kolejny termin jest pomijany – zadania się nie piętrzą.
 
+### Usuwanie starszych kopii
+
+W tej samej sekcji ustawisz, ile wersji archiwum trzymać:
+
+- **Zostaw ostatnie kopie** – np. `7`: po nowej kopii zostaje 7 najnowszych wersji, starsze są usuwane.
+- **Usuń kopie starsze niż (dni)** – np. `30`: usuwane są wersje starsze niż 30 dni.
+- Puste pole (albo `0`) oznacza brak limitu. Możesz ustawić jedno pole albo oba – wtedy wersja
+  jest usuwana, gdy łamie którąkolwiek zasadę.
+- Sprzątanie działa po każdej **udanej** kopii z harmonogramu (także „Gotowe (limit)”).
+  Kopia z błędem, przerwana albo wstrzymana niczego nie usuwa.
+- Najnowsza wersja zostaje zawsze. Usunięte wersje są wypisane w dzienniku zadania (**✕ Sprzątanie**).
+
 ## Powiadomienia
 
 W zakładce **Powiadomienia** włączasz kanały:

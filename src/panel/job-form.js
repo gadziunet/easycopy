@@ -39,6 +39,8 @@ export const FORM_DEFAULTS = {
   time: '03:00',
   weekday: '1',
   monthday: '1',
+  keepCount: '',
+  keepDays: '',
 };
 
 /** Schedule fields from a saved schedule. */
@@ -49,6 +51,8 @@ export function scheduleFormValues(schedule) {
     time: schedule.time,
     weekday: String(schedule.weekday ?? 1),
     monthday: String(schedule.monthday ?? 1),
+    keepCount: schedule.keepCount ? String(schedule.keepCount) : '',
+    keepDays: schedule.keepDays ? String(schedule.keepDays) : '',
   };
 }
 
@@ -104,6 +108,8 @@ export function parseJobForm(params) {
     time: get('time') || '03:00',
     weekday: get('weekday') || '1',
     monthday: get('monthday') || '1',
+    keepCount: get('keepCount'),
+    keepDays: get('keepDays'),
   };
   const errors = {};
 
@@ -142,11 +148,18 @@ export function parseJobForm(params) {
     const monthday = Number(values.monthday);
     if (values.repeat === 'weekly' && !(Number.isInteger(weekday) && weekday >= 0 && weekday <= 6)) errors.weekday = 'errors.weekday';
     if (values.repeat === 'monthly' && !(Number.isInteger(monthday) && monthday >= 1 && monthday <= 28)) errors.monthday = 'errors.monthday';
+    // empty or 0 = keep all copies
+    const keepCount = values.keepCount === '' ? 0 : Number(values.keepCount);
+    const keepDays = values.keepDays === '' ? 0 : Number(values.keepDays);
+    if (!(Number.isInteger(keepCount) && keepCount >= 0 && keepCount <= 1000)) errors.keepCount = 'errors.keepCount';
+    if (!(Number.isInteger(keepDays) && keepDays >= 0 && keepDays <= 3650)) errors.keepDays = 'errors.keepDays';
     schedule = {
       frequency: values.repeat,
       time: values.time.padStart(5, '0'),
       weekday: values.repeat === 'weekly' ? weekday : null,
       monthday: values.repeat === 'monthly' ? monthday : null,
+      keepCount: keepCount || null,
+      keepDays: keepDays || null,
     };
   }
 

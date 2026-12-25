@@ -6,7 +6,7 @@ import { PRESETS, PROJECT_URL, VERSION } from '../worker/settings.js';
 import { staticUrl } from './static-files.js';
 import { DEPTH_OPTIONS, SIZE_OPTIONS } from './job-form.js';
 import { logLabel } from './log-format.js';
-import { FREQUENCIES, WEEKDAYS, describeSchedule } from './scheduler.js';
+import { FREQUENCIES, WEEKDAYS, describeRetention, describeSchedule } from './scheduler.js';
 
 export const STATUS_DOTS = {
   queued: 'dashed',
@@ -325,6 +325,13 @@ ${field(t, 'repeat', t('form.frequency'), select('repeat', repeatOptions, values
 <div data-repeat-show="monthly"${values.repeat === 'monthly' ? '' : ' hidden'}>${field(t, 'monthday', t('form.monthday'), select('monthday', monthdays, values.monthday), { error: errors.monthday })}</div>
 <div data-repeat-show="daily weekly monthly"${values.repeat === 'none' ? ' hidden' : ''}>${field(t, 'time', t('form.time'), `<input id="time" name="time" type="time" value="${e(values.time)}">`, { error: errors.time })}</div>
 </div>
+<div class="stack" data-repeat-show="daily weekly monthly"${values.repeat === 'none' ? ' hidden' : ''}>
+<div class="grid4">
+${field(t, 'keepCount', t('form.keepCount'), `<input id="keepCount" name="keepCount" type="number" min="0" max="1000" inputmode="numeric" value="${e(values.keepCount ?? '')}">`, { error: errors.keepCount, hint: t('form.keepCountHint') })}
+${field(t, 'keepDays', t('form.keepDays'), `<input id="keepDays" name="keepDays" type="number" min="0" max="3650" inputmode="numeric" value="${e(values.keepDays ?? '')}">`, { error: errors.keepDays, hint: t('form.keepDaysHint') })}
+</div>
+<p class="sub">${e(t('form.keepNote'))}</p>
+</div>
 </section>` : ''}
 
 <details class="card"${advancedOpen ? ' open' : ''}>
@@ -472,6 +479,7 @@ ${stat(t('job.statTime'), 'duration', s.durationText)}
 <section class="card pad"><h2>${e(t('job.schedule'))}</h2>${schedule
     ? `<p class="schedule-line">↻ ${e(describeSchedule(t, schedule))}${schedule.enabled ? '' : ` <span class="sub">(${e(t('common.paused'))})</span>`}</p>
 <p class="sub">${e(schedule.enabled ? t('job.nextRun', { date: t.date(schedule.nextRunAt) }) : t('job.schedulePaused'))}</p>
+${describeRetention(t, schedule) ? `<p class="sub">${e(describeRetention(t, schedule))}</p>` : ''}
 <a class="small-link" href="/harmonogram/${schedule.id}/edytuj">${e(t('job.editSchedule'))}</a>`
     : `<p class="sub">${e(t('job.once'))}</p><a class="small-link" href="/nowa?z=${job.id}">${e(t('job.setRepeat'))}</a>`}</section>
 <section class="card pad"><h2>${e(t('job.versions'))}</h2>${versions.length
@@ -505,7 +513,7 @@ export function schedulesPage(t, { schedules, saved = null }) {
   const rows = schedules
     .map((s) => `<tr>
 <td class="title"><div class="strong">${e(s.name)}</div><div class="mono">${e(hostOf(s.url))}</div></td>
-${cell(t('schedules.colRepeat'), e(describeSchedule(t, s)))}
+${cell(t('schedules.colRepeat'), `${e(describeSchedule(t, s))}${describeRetention(t, s) ? `<div class="sub">${e(describeRetention(t, s))}</div>` : ''}`)}
 ${cell(t('schedules.colNext'), s.enabled ? e(t.date(s.nextRunAt)) : `<span class="sub">${e(t('common.paused'))}</span>`)}
 ${cell(t('schedules.colLast'), s.lastJobId ? `<a href="/zadania/${s.lastJobId}">#${s.lastJobId}</a>` : '—')}
 ${cell(t('archives.colStatus'), `<span class="status"><span class="dot ${s.enabled ? 'full' : 'ring'}"></span><span>${e(t(s.enabled ? 'status.scheduleActive' : 'status.schedulePaused'))}</span></span>`)}
