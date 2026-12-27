@@ -31,7 +31,7 @@ Archiwa to zwykłe pliki (HTML, CSS, obrazki), więc na macierzy nic im nie groz
 ```yaml
 services:
   easycopy:
-    image: ghcr.io/gadziunet/easycopy:edge
+    image: ghcr.io/gadziunet/easycopy:latest
     container_name: easycopy
     restart: unless-stopped
     init: true

@@ -1,41 +1,57 @@
-# EasyCopy
+<p align="center">
+  <img src=".github/assets/banner.svg" alt="EasyCopy – a simple website archiver for your homelab" width="100%">
+</p>
 
-**English** · [Polski](README.pl.md)
+<p align="center">
+  <a href="https://github.com/gadziunet/easycopy/releases/latest"><img src="https://img.shields.io/github/v/release/gadziunet/easycopy?color=1f6f5c&label=release" alt="Latest release"></a>
+  <a href="https://github.com/gadziunet/easycopy/pkgs/container/easycopy"><img src="https://img.shields.io/badge/docker-ghcr.io-1f6f5c?logo=docker&logoColor=white" alt="Docker image"></a>
+  <img src="https://img.shields.io/badge/platform-amd64%20%7C%20arm64-1f6f5c" alt="amd64 and arm64">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1f6f5c" alt="AGPL-3.0"></a>
+</p>
 
-Documentation: **[EasyCopy Wiki](https://github.com/gadziunet/easycopy/wiki)** (the pages are kept in [`docs/`](docs/)).
+<p align="center">
+  <b>English</b> · <a href="README.pl.md">Polski</a> ·
+  <a href="https://github.com/gadziunet/easycopy/wiki">Documentation (Wiki)</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-A simple website archiver for your homelab. It makes a copy of a site for offline browsing,
-in the spirit of SiteSucker or WebCopy, with a few simple presets instead of dozens of options.
-It runs in a single Docker container.
+---
 
-> **Status:** development version – the first release (0.1.0) hasn’t been made yet.
-> The web panel, making copies, the archive server, the schedule and notifications work.
-> Until the release the image only has the `edge` tag (the current `main` branch).
+**EasyCopy** makes copies of websites that you can browse offline – in the spirit of SiteSucker
+or WebCopy, but with a few simple presets instead of dozens of options. A web panel, schedules,
+versions and a safe archive server run together in **one Docker container**.
 
-## What it does
+> **Version 1.0.0** – the first stable release. The Docker image is available as `latest`,
+> `1.0.0` and `1.0`. The `edge` tag still follows the `main` branch for testing.
 
-- Downloads a page together with its subpages up to a set depth, with page and size limits.
-- Rewrites links to relative ones while downloading – a copy opens straight from disk
-  (`index.html`), from a USB stick or through the built-in server, under any path.
-- Also downloads assets from other domains (CSS, fonts, images, scripts from CDNs) into `_ext/`.
-- Links to other sites lead to the original. Subpages of the archived site that weren’t
-  downloaded lead to a `_brak.html` page with the reason and an “Open the original” button.
-- Converts character encodings to UTF-8 (e.g. old pages in ISO-8859-2 / Windows-1250).
-- Is a “polite crawler”: keeps a request rate per host, respects `robots.txt` and `Crawl-delay`,
-  and when it sees signs of blocking (HTTP 429, 503 with `Retry-After`, a Cloudflare challenge
-  page) it slows down or pauses. **It never tries to bypass protections.**
-- Keeps successive versions of a copy and serves them with safe headers (sandbox).
-- Has a simple web panel: a new copy in a few clicks, a job queue, live progress, a log,
-  a schedule and notifications (ntfy, Gotify, Pushover, Discord, webhook).
-- Speaks English and Polish – pick the language on the sign-in page or on the Account page.
-- No npm dependencies – all you need is Node.js 22.13 or newer, or Docker.
+## Features
 
-## Installation: Docker Compose
+- **Copies that just open** – links are rewritten to relative ones while downloading, so a copy
+  works from the built-in server, straight from disk (`index.html`) or from a USB stick.
+- **Assets from other domains** (CSS, fonts, images, scripts from CDNs) are saved in `_ext/`.
+  Subpages that weren't downloaded lead to a `_brak.html` page with the reason and an
+  “Open the original” button.
+- **Old encodings** (e.g. ISO-8859-2, Windows-1250) are converted to UTF-8.
+- **Polite crawler** – a request rate per host, `robots.txt` and `Crawl-delay`. On signs of
+  blocking (HTTP 429, 503 with `Retry-After`, a Cloudflare challenge page) it slows down or pauses.
+  **It never tries to bypass protections.**
+- **Web panel** – a new copy in a few clicks, a job queue, live progress and a readable log
+  with a “Problems only” filter. Stop, retry or change the settings of any job.
+- **Versions** – every copy is a new dated version. Older ones can be deleted automatically
+  (by age or by count), and **Clean now** removes leftovers on the disk after a preview.
+- **Schedule** – daily, weekly or monthly copies at a chosen time.
+- **Notifications** – ntfy, Gotify, Pushover, Discord or a JSON webhook.
+- **Safe archive server** – a separate port (separate origin), a `Content-Security-Policy: sandbox`
+  header and JavaScript off by default.
+- **English and Polish** – the panel, the archive server and the command line.
+- **No npm dependencies** – only Docker, or Node.js 22.13 or newer.
+
+## Quick start (Docker Compose)
 
 ```yaml
 services:
   easycopy:
-    image: ghcr.io/gadziunet/easycopy:edge   # after the 0.1.0 release: :latest
+    image: ghcr.io/gadziunet/easycopy:latest
     container_name: easycopy
     restart: unless-stopped
     init: true
@@ -56,170 +72,88 @@ services:
 docker compose up -d
 ```
 
-- **Panel:** `http://<server-address>:8080/` – add copies and follow their progress here.
-  On the first visit the panel asks you to create the administrator account (username and password).
-- **Archives:** `http://<server-address>:8081/` – finished copies open here (the panel links to them).
+1. Open the panel: `http://<server-address>:8080/`, e.g. `http://192.168.1.10:8080/`.
+2. Create the administrator account (the panel asks for it on the first visit).
+3. Click **New copy**, enter an address and pick a speed.
+4. Finished copies open on the archive server: `http://<server-address>:8081/`.
 
-The panel and the archives use separate ports on purpose: archived pages are someone else’s code,
+The panel and the archives use separate ports on purpose: archived pages are someone else's code,
 and a separate port is a separate origin for the browser – a copy has no access to the panel session.
+If you need just one port, set `ARCHIVE_PORT=0`; the archives are then served at
+`/a/<name>/` in the panel (protect them with `ARCHIVE_PASSWORD`).
 
-### One port instead of two
-
-Set `ARCHIVE_PORT=0` and keep only the panel in `ports` (e.g. `"8080:8080"`). The panel then
-serves the archives itself at `http://<server-address>:8080/a/<name>/`.
-
-Copies are still isolated with the `sandbox` header (no access to the panel cookies), but you lose
-the extra layer of protection a separate port gives – a malicious archived page is shown under the
-same address as the panel. In this mode the archives don’t require signing in to the panel;
-protect them with the `ARCHIVE_PASSWORD` variable.
-
-### Schedule, changes and deleting
-
-- **Recurring copies:** in the new copy form, in the “Repeat” section, choose daily, weekly or
-  monthly and a time. Every copy is saved as a new version of the archive. Times use the `TZ`
-  time zone. Pause, resume, change or delete schedules on the **Schedule** page. When the previous
-  copy is still running, the next run is skipped.
-- **Stopping and changes:** stop a running download with **Stop** (what has been downloaded stays).
-  A queued job can be changed before it starts, and for a finished one **Change settings** opens
-  the form with the previous settings and makes a new version.
-- **Deleting:** a whole archive (all versions, history and schedule), a single version or an entry
-  in the job history. An archive that is being downloaded has to be stopped first.
-- **The job log** shows labels (“✓ Downloaded”, “✗ Error”, “– Skipped”) with the error described
-  in words, e.g. “not on the server (404)”, and has a **Problems only** filter.
-
-### Notifications
-
-On the **Notifications** page you enable channels – ntfy, Gotify, Pushover, Discord or any
-webhook (JSON in a POST request) – and choose when to send a message: copy finished, limit reached,
-paused by a server block, error. Notifications can be limited to copies made by the schedule.
-**Send a test notification** checks the settings right away. The result of every send goes to the
-job log. If you enter the panel address, the message links to the job.
-
-Tokens and webhook addresses are stored in the panel database and aren’t shown in the form
-again (an empty field keeps the saved value).
-
-### Language
-
-The panel, the archive server and the command line work in English and Polish. The panel takes
-the language from the account settings, then from the browser; change it on the sign-in page or
-on the **Account** page. `EASYCOPY_LANG=pl` sets the default for everyone (including terminal
-messages). The `_brak.html` page inside a copy is shown in the visitor’s browser language.
-
-### Forgotten password
+**Updating:**
 
 ```bash
-docker compose exec easycopy easycopy reset-password
+docker compose pull
+docker compose up -d
 ```
 
-The command sets a new random password, prints it and signs out all devices.
-Your own password: `easycopy reset-password admin --password new-password`.
+Your data stays in `./data`, and database changes are applied automatically on start.
+To stay on one version, use a fixed tag, e.g. `ghcr.io/gadziunet/easycopy:1.0.0`.
 
-### Making copies from the command line
+**Unraid:** set `PUID=99` and `PGID=100`, and keep `/data` on the cache pool
+(e.g. `/mnt/cache/appdata/easycopy`), not in `/mnt/user/…` – SQLite can get corrupted on network
+shares and FUSE. Large archives can live on the array as a separate volume for `/data/archiwa`.
+More in the [Unraid](https://github.com/gadziunet/easycopy/wiki/Unraid) wiki page.
 
-Instead of the panel you can also run:
-
-```bash
-docker compose exec easycopy easycopy https://www.example.com/ --preset gentle --depth 2
-```
-
-The copy goes to `./data/archiwa/example-com/<date>/` and shows up in the panel right away.
-Files are written as the `PUID`/`PGID` user, not as root.
-
-### Environment variables
-
-| Variable           | Default         | Description                                                |
-|--------------------|-----------------|------------------------------------------------------------|
-| `PUID`, `PGID`     | `1000`          | owner of the files (Unraid: `99` and `100`)                |
-| `EASYCOPY_LANG`    | none            | default language: `en` or `pl` (without it – the browser language) |
-| `TZ`               | UTC             | time zone for dates in the panel and the schedule          |
-| `ARCHIVE_PASSWORD` | none            | password for the archives (any username)                   |
-| `ARCHIVE_BASE_URL` | `http://<panel host>:8081` | address of the archives in panel links (e.g. behind a reverse proxy) |
-| `PANEL_PORT`       | `8080`          | panel port inside the container                            |
-| `ARCHIVE_PORT`     | `8081`          | archive server port inside the container (`0` = one port, archives in the panel) |
-| `DATA_DIR`         | `/data`         | panel database (SQLite)                                    |
-| `ARCHIVE_DIR`      | `/data/archiwa` | archive folder                                             |
-
-### Unraid
-
-- Set `PUID=99` and `PGID=100`.
-- Keep `/data` on the cache pool, e.g. `/mnt/cache/appdata/easycopy` – not in `/mnt/user/…`.
-  It holds the panel database (SQLite), and SQLite on network shares (NFS, SMB) and in `/mnt/user`
-  (FUSE) can get corrupted. If EasyCopy detects such a file system, the panel shows a warning.
-- Large archives can live on the array, mounted separately:
-
-```yaml
-    volumes:
-      - /mnt/cache/appdata/easycopy:/data
-      - /mnt/user/web-archives:/data/archiwa
-```
-
-## Without Docker
-
-```bash
-git clone https://github.com/gadziunet/easycopy.git
-cd easycopy
-node src/cli.js start                             # panel (8080), archives (8081) and worker, data in ./data
-node src/cli.js https://www.example.com/          # or just a copy from the command line into ./archiwa
-node src/cli.js serve                             # or just the archive server
-```
-
-## Examples
+## Command line
 
 ```bash
 # someone else's site – slow and careful, without videos and archives
-easycopy https://www.example.com/ --preset gentle --depth 2 --skip mp4,zip,iso
+docker compose exec easycopy easycopy https://www.example.com/ --preset gentle --depth 2 --skip mp4,zip,iso
 
 # your own site – fast, full copy, without robots.txt
-easycopy https://www.example.com/ --preset fast --depth all --max-pages 0 --no-robots
+docker compose exec easycopy easycopy https://www.example.com/ --preset fast --depth all --max-pages 0 --no-robots
 
-# the mobile version of a site
-easycopy https://www.example.com/ --ua safari --os ios
+# forgotten password – sets a new random one and signs out all devices
+docker compose exec easycopy easycopy reset-password
 ```
 
+Copies made from the command line show up in the panel right away.
 All options: `easycopy --help`, `easycopy start --help` and `easycopy serve --help`.
 
-## Speed presets
+| Preset | Requests per second (per host) | In parallel | For |
+|--------|-------------------------------|-------------|-----|
+| `gentle` | 0.5 | 1 | other people's sites, small servers |
+| `normal` | 2 | 2 | the default |
+| `fast` | 5 | 4 | your own sites |
 
-| Preset | Requests per second (per host) | In parallel | For                         |
-|--------|--------------------------------|-------------|-----------------------------|
-| gentle | 0.5                            | 1           | other people’s sites, small servers |
-| normal | 2                              | 2           | the default                 |
-| fast   | 5                              | 4           | your own sites              |
+**Depth** is the number of clicks from the start page: `0` – only the start page,
+`1` – plus the pages it links to, and so on. Files needed to show a page (CSS, images, fonts)
+don't count as a level.
 
-The Polish names (`delikatny`, `normalny`, `szybki`) work too.
-After the first block the rate for that host drops to the “gentle” level. Three blocks in a row
-or a browser verification page end the download with the “paused” status – what has already been
-downloaded stays and works.
+## Configuration
 
-## Depth
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PUID`, `PGID` | `1000` | owner of the saved files (Unraid: `99` and `100`) |
+| `TZ` | `UTC` | time zone for the panel and the schedule |
+| `EASYCOPY_LANG` | none | default language: `en` or `pl` (without it – the browser language) |
+| `ARCHIVE_PASSWORD` | none | password for the archives (any username) |
+| `ARCHIVE_BASE_URL` | `http://<panel host>:8081` | address of the archives in panel links (e.g. behind a reverse proxy) |
+| `PANEL_PORT` | `8080` | panel port inside the container |
+| `ARCHIVE_PORT` | `8081` | archive server port inside the container (`0` = one port, archives in the panel) |
+| `HOST`, `ARCHIVE_HOST` | `0.0.0.0` | listen addresses of the panel and of `easycopy serve` |
+| `DATA_DIR` | `/data` | panel database (SQLite) and settings |
+| `ARCHIVE_DIR` | `/data/archiwa` | archive folder |
+| `EASYCOPY_PROJECT_URL` | GitHub repository | “Source code” link and User-Agent address, for forks (AGPL) |
 
-Depth is the number of clicks from the start page: `0` – only the start page,
-`1` – plus the pages it links to, and so on. Files needed to display a page
-(CSS, images, fonts) don’t count as a level.
+Behind a reverse proxy, use two addresses (one for the panel, one for the archives), e.g.
+`easycopy.example.com` and `archive.example.com`, and set `ARCHIVE_BASE_URL`. Details:
+[Installation](https://github.com/gadziunet/easycopy/wiki/Installation).
 
 ## Archive server
 
 - `http://<server>:8081/` – list of copies,
-- `http://<server>:8081/a/<name>/` – the latest copy,
+- `http://<server>:8081/a/<name>/` – the latest version,
 - `http://<server>:8081/a/<name>/<version>/` – a specific version, e.g. `/a/example-com/2026-11-04/`.
-
-Archived pages are someone else’s code, so the server:
-
-- runs on a separate port – a different origin than the panel for the browser,
-- sends every copy with a `Content-Security-Policy: sandbox` header, so a page has no access to
-  cookies or data of other sites; JavaScript in a copy is off by default
-  (the `--allow-js` option turns it on when making a copy),
-- doesn’t allow leaving the copy folder and doesn’t list directories,
-- supports video seeking (Range), gzip/brotli compression and cache headers.
-
-## Archive layout
 
 ```
 data/archiwa/
   example-com/
     2026-11-04/
       index.html
-      about/index.html
       css/style.css
       _ext/fonts.googleapis.com/…
       _brak.html
@@ -227,15 +161,24 @@ data/archiwa/
     latest -> 2026-11-04
 ```
 
+## Without Docker
+
+```bash
+git clone https://github.com/gadziunet/easycopy.git
+cd easycopy
+node src/cli.js start                       # panel (8080), archives (8081) and worker, data in ./data
+node src/cli.js https://www.example.com/    # or just one copy into ./archiwa
+```
+
 ## Development
 
 ```bash
-npm test                 # tests – use a local test site, no internet needed
+npm test                    # tests use a local test site, no internet needed
 docker build -t easycopy .
 ```
 
-The `ghcr.io` image is built by GitHub Actions: the `main` branch → `edge` tag,
-tag `v1.2.3` → `1.2.3`, `1.2` and `latest` (amd64 and arm64).
+GitHub Actions build the `ghcr.io` image (amd64 and arm64): the `main` branch → `edge`,
+a `v1.2.3` tag → `1.2.3`, `1.2` and `latest`. See [Development](https://github.com/gadziunet/easycopy/wiki/Development).
 
 ## How this project is made
 

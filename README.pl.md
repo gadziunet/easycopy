@@ -8,9 +8,8 @@ Prosty archiwizator stron WWW do homelabu. Robi kopię witryny do przeglądania 
 w stylu SiteSuckera albo WebCopy, z prostymi presetami zamiast dziesiątek opcji.
 Działa w jednym kontenerze Docker.
 
-> **Status:** wersja rozwojowa – pierwsze wydanie (0.1.0) jeszcze nie powstało.
-> Działa panel WWW, robienie kopii, serwer archiwów, harmonogram i powiadomienia.
-> Do czasu wydania obraz ma tylko tag `edge` (bieżąca gałąź `main`).
+> **Wersja 1.0.0** – pierwsze stabilne wydanie. Obraz Docker ma tagi `latest`, `1.0.0` i `1.0`;
+> tag `edge` to bieżąca gałąź `main`.
 
 ## Co potrafi
 
@@ -35,7 +34,7 @@ Działa w jednym kontenerze Docker.
 ```yaml
 services:
   easycopy:
-    image: ghcr.io/gadziunet/easycopy:edge   # po wydaniu 0.1.0: :latest
+    image: ghcr.io/gadziunet/easycopy:latest   # albo stała wersja, np. :1.0.0
     container_name: easycopy
     restart: unless-stopped
     init: true
