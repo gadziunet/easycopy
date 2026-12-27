@@ -7,9 +7,8 @@
 
 services:
   easycopy:
-    # until 0.1.0 is released only the "edge" tag exists (current main branch);
-    # after the release switch to :latest or a specific version, e.g. :0.1.0
-    image: ghcr.io/gadziunet/easycopy:edge
+    # :latest = newest release; a fixed version, e.g. :1.0.0; :edge = current main branch
+    image: ghcr.io/gadziunet/easycopy:latest
     # or build the image locally from this repository:
     # build: .
     container_name: easycopy

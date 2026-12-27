@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (0.1.0 in progress)
+## 1.0.0 – 2026-12-27
+
+First stable release. Docker image: `ghcr.io/gadziunet/easycopy:1.0.0` (also `1.0` and `latest`).
 
 - Website copy from the command line: speed presets, depth, page and size limits,
   skipping file types and address patterns, User-Agent choice.

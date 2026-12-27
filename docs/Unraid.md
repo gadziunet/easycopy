@@ -31,7 +31,7 @@ Archives are plain files (HTML, CSS, images), so the array is fine for them.
 ```yaml
 services:
   easycopy:
-    image: ghcr.io/gadziunet/easycopy:edge
+    image: ghcr.io/gadziunet/easycopy:latest
     container_name: easycopy
     restart: unless-stopped
     init: true

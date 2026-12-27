@@ -9,7 +9,7 @@ Utwórz katalog, np. `easycopy`, a w nim plik `docker-compose.yml`:
 ```yaml
 services:
   easycopy:
-    image: ghcr.io/gadziunet/easycopy:edge   # po wydaniu 0.1.0: :latest
+    image: ghcr.io/gadziunet/easycopy:latest   # albo stała wersja, np. :1.0.0
     container_name: easycopy
     restart: unless-stopped
     init: true

@@ -10,8 +10,8 @@ dziesiątek opcji. Działa jako jedna aplikacja w jednym kontenerze Docker:
 - **serwer archiwów** (port 8081) – tu otwierają się gotowe kopie,
 - **worker** – pobiera strony w tle.
 
-> **Status:** wersja rozwojowa. Pierwsze wydanie (0.1.0) jeszcze nie powstało,
-> więc obraz Docker ma tylko tag `edge` (bieżąca gałąź `main`).
+> **Wersja 1.0.0** – pierwsze stabilne wydanie. Obraz Docker ma tagi `latest`, `1.0.0`
+> i `1.0`; tag `edge` to bieżąca gałąź `main`.
 
 ## Od czego zacząć
 

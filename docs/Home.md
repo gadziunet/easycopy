@@ -10,8 +10,8 @@ dozens of options. It runs as one application in a single Docker container:
 - **archive server** (port 8081) – finished copies open here,
 - **worker** – downloads sites in the background.
 
-> **Status:** development version. The first release (0.1.0) hasn’t been made yet,
-> so the Docker image only has the `edge` tag (the current `main` branch).
+> **Version 1.0.0** – the first stable release. The Docker image is available as `latest`,
+> `1.0.0` and `1.0`; the `edge` tag follows the current `main` branch.
 
 ## Where to start
 
